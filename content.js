@@ -1,6 +1,10 @@
 (() => {
-  const ID = "ninety-ify-style";
-  const CSS = `
+  if (document.contentType && document.contentType !== "text/html") return;
+  const html = document.documentElement;
+  const BASE_ID = "ninety-ify-style", FX_ID = "ninety-ify-fx";
+
+  // ---------- base 90s look (always on) ----------
+  const BASE_CSS = `
 html,body{background:#c0c0c0!important;color:#000!important}
 body *:not(img):not(video):not(canvas):not(svg):not(svg *):not(picture):not(iframe):not(option){
   background-color:transparent!important;background-image:none!important;color:#000!important;
@@ -29,16 +33,210 @@ td,th{border:1px solid #808080!important}
 ::-webkit-scrollbar-thumb{background:#c0c0c0;border:2px outset #fff}
 ::-webkit-scrollbar-button{background:#c0c0c0;border:2px outset #fff;width:16px;height:16px}
 `;
-  const on = () => {
-    if (document.getElementById(ID)) return;
-    const s = document.createElement("style");
-    s.id = ID;
-    s.textContent = CSS;
-    (document.head || document.documentElement).appendChild(s);
+
+  // ---------- kitsch pool ----------
+  // P beats the base rules in specificity. All effects only add looks; links, forms and buttons keep working.
+  const P = "html" + ".dus".repeat(8);
+  const NI = ':not(i):not(code):not(pre):not(kbd):not(samp):not(svg *):not([class*="icon" i]):not([class*="fa-" i]):not([class*="material" i]):not([class*="glyph" i]):not([class*="symbol" i]):not([class*="emoji" i])';
+  const H = `${P} body h1,${P} body h2,${P} body h3`;
+  const KF = `@keyframes dus-blink{50%{opacity:0}}@keyframes dus-wob{0%,100%{transform:rotate(-1deg)}50%{transform:rotate(1deg)}}@keyframes dus-fall{from{transform:translateY(-8vh) rotate(0)}to{transform:translateY(108vh) rotate(360deg)}}@keyframes dus-tick{from{transform:translateX(100vw)}to{transform:translateX(-100%)}}@keyframes dus-fade{to{opacity:0;transform:translateY(-22px) scale(.4)}}@keyframes dus-pop{from{transform:scale(.2);opacity:0}to{transform:scale(1);opacity:1}}`;
+  const bg = v => `${P}{background:${v}!important}${P} body{background:transparent!important}`;
+
+  let ctx = null; // { domain, seed } set when effects start
+  const FX = {
+    // ----- backgrounds -----
+    "bg-stars":    { cat: "Backgrounds", css: bg("radial-gradient(#5555ff 1px,transparent 1.6px) 0 0/38px 38px,radial-gradient(#ff55aa 1px,transparent 1.6px) 19px 22px/61px 61px,#e6e6ff") },
+    "bg-checker":  { cat: "Backgrounds", css: bg("repeating-conic-gradient(#d4d4d4 0 25%,#f6f6f6 0 50%) 0 0/32px 32px") },
+    "bg-stripes":  { cat: "Backgrounds", css: bg("repeating-linear-gradient(45deg,#ffffcc 0 12px,#ffe9a8 12px 24px)") },
+    "bg-polka":    { cat: "Backgrounds", css: bg("radial-gradient(circle at 10px 10px,#fff 3px,transparent 4px) 0 0/24px 24px,#ffd0ee") },
+    "bg-sky":      { cat: "Backgrounds", css: bg("linear-gradient(#9fdcff,#ffffff 60%) fixed") },
+    "bg-graph":    { cat: "Backgrounds", css: bg("linear-gradient(#9cf 1px,transparent 1px) 0 0/22px 22px,linear-gradient(90deg,#9cf 1px,transparent 1px) 0 0/22px 22px,#fff") },
+    // ----- fonts -----
+    "font-comic":  { cat: "Fonts", css: `${P} body *${NI}{font-family:"Comic Sans MS","Comic Sans",cursive!important}` },
+    "font-type":   { cat: "Fonts", css: `${P} body *${NI}{font-family:"Courier New",monospace!important}` },
+    "font-fancy":  { cat: "Fonts", css: `${P} body *${NI}{font-family:Papyrus,Impact,fantasy!important}` },
+    // ----- headings -----
+    "h-rainbow":   { cat: "Headings", css: `${H}{color:transparent!important;background-image:linear-gradient(90deg,#f00,#f80,#fc0,#0a0,#09f,#60f,#f0a)!important;-webkit-background-clip:text!important;background-clip:text!important}` },
+    "h-wobble":    { cat: "Headings", css: `${P} body h1,${P} body h2{animation:dus-wob 2.5s ease-in-out infinite!important;transform-origin:left center}` },
+    "h-new":       { cat: "Headings", css: `${P} body h1::after{content:" NEW!";color:#f00;font:bold .4em Arial,sans-serif;vertical-align:super;animation:dus-blink 1s steps(2) infinite}` },
+    "h-cursor":    { cat: "Headings", css: `${P} body h2::after{content:"_";animation:dus-blink 1s steps(2) infinite}` },
+    "h-caps":      { cat: "Headings", css: `${P} body h1,${P} body h2{text-transform:uppercase!important;letter-spacing:2px!important}` },
+    "h-center":    { cat: "Headings", css: `${P} body h1{text-align:center!important}` },
+    "h-wavy":      { cat: "Headings", css: `${P} body h1,${P} body h2{text-decoration:underline wavy #f0f!important}` },
+    "h-hardhat":   { cat: "Headings", css: `${P} body h1::before{content:"\\1F6A7  "}${P} body h1::after{content:" \\1F6A7"}` },
+    "h-dropcap":   { cat: "Headings", css: `${P} body p:first-of-type::first-letter{font-size:2.4em;float:left;color:#c00;line-height:1;padding-right:4px}` },
+    // ----- links & text -----
+    "l-wavy":      { cat: "Links and text", css: `${P} body a:link,${P} body a:visited{text-decoration:underline wavy!important}` },
+    "l-hover":     { cat: "Links and text", css: `${P} body a:hover,${P} body a:hover *{background-color:#ffff00!important;color:#f00!important}` },
+    "l-blinkbold": { cat: "Links and text", css: `${P} body b,${P} body strong{animation:dus-blink 1.2s steps(2) infinite}` },
+    "l-pink":      { cat: "Links and text", css: `${P} body a:visited,${P} body a:visited *{color:#ff00cc!important}` },
+    "l-highlight": { cat: "Links and text", css: `${P} body mark,${P} body strong{background-color:#ffff66!important}` },
+    // ----- mouse -----
+    "m-hourglass": { cat: "Mouse", css: `${P} body p,${P} body li,${P} body h1,${P} body h2,${P} body h3,${P} body span{cursor:wait!important}` },
+    "m-sparkle":   { cat: "Mouse", run() {
+      const em = ["✨", "⭐", "💫"]; let last = 0;
+      const f = e => { const n = performance.now(); if (n - last < 45) return; last = n;
+        const s = mk("span", `left:${e.clientX}px;top:${e.clientY}px;font-size:${10 + Math.random() * 14}px;animation:dus-fade .9s forwards`, em[Math.random() * 3 | 0]);
+        setTimeout(() => s.remove(), 950); };
+      addEventListener("mousemove", f, { passive: true }); undo(() => removeEventListener("mousemove", f)); } },
+    "m-follower":  { cat: "Mouse", run() {
+      const set = ["🕷️", "👾", "🦄", "🐌", "👻", "🛸"];
+      const el = mk("div", "left:0;top:0;font-size:26px", set[ctx.seed % set.length]);
+      let x = 0, y = 0, tx = 0, ty = 0, raf = 0;
+      const mv = e => { tx = e.clientX + 14; ty = e.clientY + 14; };
+      const loop = () => { x += (tx - x) * .12; y += (ty - y) * .12; el.style.transform = `translate(${x}px,${y}px)`; raf = requestAnimationFrame(loop); };
+      addEventListener("mousemove", mv, { passive: true }); loop();
+      undo(() => { removeEventListener("mousemove", mv); cancelAnimationFrame(raf); }); } },
+    "m-boom":      { cat: "Mouse", run() {
+      const w = ["💥", "POW!", "ZAP!", "🎆"];
+      const f = e => { const s = mk("span", `left:${e.clientX - 12}px;top:${e.clientY - 12}px;font:bold 22px Arial,sans-serif;color:#f00;animation:dus-fade .7s forwards`, w[Math.random() * w.length | 0]);
+        setTimeout(() => s.remove(), 750); };
+      addEventListener("click", f, true); undo(() => removeEventListener("click", f, true)); } },
+    // ----- badges and bars (bottom of the window) -----
+    "b-stripe":    { cat: "Badges and bars", run() {
+      const s = bar("height:16px;background:repeating-linear-gradient(45deg,#ffd400 0 14px,#111 14px 28px);text-align:center");
+      const t = document.createElement("span"); t.textContent = "UNDER CONSTRUCTION";
+      t.style.cssText = "background:#ffd400;color:#000;font:bold 11px Arial,sans-serif;padding:0 8px;line-height:16px"; s.append(t); } },
+    "b-netscape":  { cat: "Badges and bars", run() {
+      mk("div", "right:8px;bottom:46px;background:#c0c0c0;color:#000;border:2px outset #fff;padding:4px 8px;font:bold 11px Arial,sans-serif;text-align:center", "BEST VIEWED IN\nNETSCAPE 4 @ 800x600").style.whiteSpace = "pre"; } },
+    "b-counter":   { cat: "Badges and bars", run() {
+      const row = bar("background:#c0c0c0;padding:2px 8px;font:11px Arial,sans-serif;color:#000;display:flex;gap:6px;align-items:center");
+      row.append("You are visitor number");
+      String(1000 + ctx.seed % 90000).padStart(6, "0").split("").forEach(d => { const b = document.createElement("span"); b.textContent = d;
+        b.style.cssText = "background:#000;color:#0f0;font:bold 13px 'Courier New',monospace;padding:1px 4px;border:1px inset #888"; row.append(b); }); } },
+    "b-ticker":    { cat: "Badges and bars", run() {
+      const row = bar("background:#000080;overflow:hidden;height:20px");
+      const t = document.createElement("span");
+      t.textContent = `★ Welcome to ${ctx.domain}!!! ★ You are surfing at 56.6 kbps ★ Please sign my guestbook ★ Thanks for stopping by ★`;
+      t.style.cssText = "display:inline-block;white-space:nowrap;color:#ff0;font:bold 12px 'Courier New',monospace;line-height:20px;animation:dus-tick 22s linear infinite"; row.append(t); } },
+    "b-webring":   { cat: "Badges and bars", run() {
+      bar("background:#c0c0c0;padding:2px 8px;font:11px Arial,sans-serif;color:#000;text-align:center").textContent =
+        `This page is a proud member of the ${ctx.domain} WebRing   [ << Prev | Random | Next >> ]`; } },
+    // ----- falling stuff -----
+    "p-snow":      { cat: "Falling stuff", run: () => rain(["❄️"]) },
+    "p-stars":     { cat: "Falling stuff", run: () => rain(["⭐", "✨"]) },
+    "p-hearts":    { cat: "Falling stuff", run: () => rain(["💖", "💜"]) },
+    "p-pizza":     { cat: "Falling stuff", run: () => rain(["🍕"]) },
+    "p-confetti":  { cat: "Falling stuff", run: () => rain(["🎉", "🎊"]) },
+    // ----- frame and images -----
+    "f-frame":     { cat: "Frame and images", run() { mk("div", "inset:0;border:10px ridge #c0c0c0;box-sizing:border-box;z-index:2147483000"); } },
+    "f-crt":       { cat: "Frame and images", run() { mk("div", "inset:0;background:repeating-linear-gradient(0deg,rgba(0,0,0,.08) 0 1px,transparent 1px 3px);z-index:2147483000"); } },
+    "f-256":       { cat: "Frame and images", css: `${P} body img{filter:saturate(1.9) contrast(1.15)!important}` },
+    "f-ridge":     { cat: "Frame and images", css: `${P} body img{border:3px ridge #fff!important}` },
+    "f-tilt":      { cat: "Frame and images", css: `${P} body img:nth-of-type(odd){transform:rotate(-1.5deg)}${P} body img:nth-of-type(even){transform:rotate(1.5deg)}` },
+    "f-zebra":     { cat: "Frame and images", css: `${P} body tr:nth-child(odd){background-color:#dcdcff!important}` },
+    // ----- popup -----
+    "x-visitor":   { cat: "Popup", run() {
+      let seen = false; try { seen = sessionStorage.getItem("dus-pop"); } catch (e) {}
+      if (seen) return;
+      const t = setTimeout(() => {
+        const d = mk("div", "left:50%;top:30%;margin-left:-160px;width:320px;background:#c0c0c0;border:2px outset #fff;font:13px Arial,sans-serif;color:#000;pointer-events:auto;animation:dus-pop .25s", "");
+        const tb = document.createElement("div"); tb.textContent = "Congratulations!";
+        tb.style.cssText = "background:#000080;color:#fff;font-weight:bold;padding:3px 6px";
+        const bd = document.createElement("div"); bd.style.cssText = "padding:14px;text-align:center";
+        bd.textContent = `You are the 1,000,000th visitor to ${ctx.domain}! Click OK to claim your prize. (There is no prize.)`;
+        const ok = document.createElement("button"); ok.textContent = "OK";
+        ok.style.cssText = "display:block;margin:12px auto 0;padding:2px 24px;background:#c0c0c0;color:#000;border:2px outset #fff;font:13px Arial,sans-serif;cursor:pointer";
+        ok.onclick = () => { d.remove(); try { sessionStorage.setItem("dus-pop", "1"); } catch (e) {} };
+        bd.append(ok); d.append(tb, bd); }, 3500);
+      undo(() => clearTimeout(t)); } },
+    // ----- tab title -----
+    "t-tilde":     { cat: "Tab title", run: () => retitle(t => `~*~ ${t} ~*~`) },
+    "t-star":      { cat: "Tab title", run: () => retitle(t => `★ ${t} ★`) },
+    "t-netscape":  { cat: "Tab title", run: () => retitle(t => `${t} - Best Viewed in Netscape 4`) },
   };
-  const off = () => document.getElementById(ID)?.remove();
+  // how many to pick from each category: [chance it is used, max picks]
+  const RULES = { "Backgrounds": [.85, 1], "Fonts": [.45, 1], "Headings": [.85, 2], "Links and text": [.7, 1], "Mouse": [.75, 2],
+    "Badges and bars": [.85, 2], "Falling stuff": [.35, 1], "Frame and images": [.7, 2], "Popup": [.2, 1], "Tab title": [.5, 1] };
+
+  // ---------- helpers ----------
+  const cleanups = [];
+  const undo = f => cleanups.push(f);
+  let active = false, origTitle = null;
+  const mk = (tag, style, text) => {
+    const el = document.createElement(tag);
+    el.setAttribute("data-dus", "");
+    el.style.cssText = "position:fixed;pointer-events:none;z-index:2147483646;" + style;
+    if (text) el.textContent = text;
+    html.appendChild(el); return el;
+  };
+  let barEl = null;
+  const bar = style => {
+    if (!barEl || !barEl.isConnected) barEl = mk("div", "left:0;right:0;bottom:0;display:flex;flex-direction:column;z-index:2147483645");
+    const row = document.createElement("div"); row.style.cssText = style; barEl.append(row); return row;
+  };
+  const rain = set => {
+    const box = mk("div", "inset:0;overflow:hidden;z-index:2147483000");
+    for (let i = 0; i < 16; i++) {
+      const s = document.createElement("span"); s.textContent = set[i % set.length];
+      s.style.cssText = `position:absolute;top:0;left:${Math.random() * 98}%;font-size:${14 + Math.random() * 16}px;opacity:.85;animation:dus-fall ${7 + Math.random() * 9}s linear ${-Math.random() * 14}s infinite`;
+      box.append(s);
+    }
+  };
+  const retitle = fn => {
+    const go = () => { if (!active) return; if (origTitle === null) origTitle = document.title; if (document.title && !document.title.startsWith("~*~") ) document.title = fn(origTitle); };
+    if (document.readyState === "loading") { addEventListener("DOMContentLoaded", go); undo(() => removeEventListener("DOMContentLoaded", go)); } else go();
+  };
+  const regDomain = () => {
+    const h = location.hostname.replace(/^www\./, ""), p = h.split(".");
+    if (p.length <= 2 || /^\d+$/.test(p[p.length - 1])) return h;
+    const sl = ["co", "com", "org", "net", "gov", "ac", "edu"];
+    return (p[p.length - 1].length === 2 && sl.includes(p[p.length - 2])) ? p.slice(-3).join(".") : p.slice(-2).join(".");
+  };
+  const hash = s => [...s].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
+  const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const samplePicks = () => {
+    const cats = {};
+    for (const [id, f] of Object.entries(FX)) (cats[f.cat] = cats[f.cat] || []).push(id);
+    for (let tries = 0; tries < 20; tries++) {
+      const out = [];
+      for (const [c, [p, max]] of Object.entries(RULES)) {
+        if (Math.random() > p) continue;
+        const k = max > 1 && Math.random() < .4 ? 2 : 1;
+        out.push(...shuffle(cats[c].slice()).slice(0, k));
+      }
+      if (out.length >= 4) return out;
+    }
+    return ["bg-stars", "h-rainbow", "b-stripe", "m-sparkle"];
+  };
+  const getPicks = async domain => {
+    const mine = samplePicks();
+    try {
+      const r = await chrome.runtime.sendMessage({ type: "picks", domain, picks: mine });
+      if (Array.isArray(r) && r.length) return r.filter(id => FX[id]);
+    } catch (e) {}
+    return mine;
+  };
+
+  // ---------- on / off ----------
+  const teardown = () => {
+    active = false;
+    cleanups.splice(0).forEach(f => { try { f(); } catch (e) {} });
+    document.querySelectorAll("[data-dus]").forEach(n => n.remove());
+    document.getElementById(FX_ID)?.remove();
+    html.classList.remove("dus");
+    if (origTitle !== null) { document.title = origTitle; origTitle = null; }
+    barEl = null;
+  };
+  const on = async () => {
+    if (!document.getElementById(BASE_ID)) {
+      const s = document.createElement("style"); s.id = BASE_ID; s.textContent = BASE_CSS;
+      (document.head || html).appendChild(s);
+    }
+    if (active) return;
+    active = true;
+    const domain = regDomain();
+    const picks = await getPicks(domain);
+    if (!active) return;
+    ctx = { domain, seed: hash(domain) };
+    html.classList.add("dus");
+    const st = document.createElement("style"); st.id = FX_ID;
+    st.textContent = KF + picks.map(id => FX[id].css || "").join("\n");
+    (document.head || html).appendChild(st);
+    for (const id of picks) { try { FX[id].run && FX[id].run(); } catch (e) {} }
+  };
+  const off = () => { teardown(); document.getElementById(BASE_ID)?.remove(); };
+
   chrome.storage.local.get("off").then(r => (r.off ? off() : on()));
-  chrome.storage.onChanged.addListener(c => {
-    if (c.off) (c.off.newValue ? off() : on());
-  });
+  chrome.storage.onChanged.addListener(c => { if (c.off) (c.off.newValue ? off() : on()); });
 })();
