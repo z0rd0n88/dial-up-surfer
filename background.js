@@ -10,3 +10,17 @@ chrome.action.onClicked.addListener(async () => {
   await chrome.storage.local.set({ off: !off });
   paint(!off);
 });
+
+// Keeps the random kitsch picks per domain until the browser closes.
+// First page on a domain stores its picks; every other page on that domain gets the same ones.
+chrome.runtime.onMessage.addListener((m, _sender, reply) => {
+  if (!m || m.type !== "picks" || typeof m.domain !== "string" || !Array.isArray(m.picks)) return;
+  (async () => {
+    const key = "picks:" + m.domain;
+    const got = (await chrome.storage.session.get(key))[key];
+    if (Array.isArray(got) && got.length) return reply(got);
+    await chrome.storage.session.set({ [key]: m.picks });
+    reply(m.picks);
+  })().catch(() => reply(null));
+  return true;
+});
