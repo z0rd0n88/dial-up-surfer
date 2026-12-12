@@ -1,0 +1,12 @@
+{
+  "manifest_version": 3,
+  "name": "Dial Up Surfer",
+  "version": "1.0",
+  "description": "Makes every page look like 1998. Same page, same links, same buttons. Click the toolbar icon to turn it off or on.",
+  "permissions": ["storage"],
+  "background": { "service_worker": "background.js" },
+  "action": { "default_title": "Dial Up Surfer: click to turn off" },
+  "content_scripts": [
+    { "matches": ["<all_urls>"], "js": ["content.js"], "run_at": "document_start" }
+  ]
+}
