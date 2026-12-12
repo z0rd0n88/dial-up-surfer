@@ -42,7 +42,9 @@ td,th{border:1px solid #808080!important}
   const KF = `@keyframes dus-blink{50%{opacity:0}}@keyframes dus-wob{0%,100%{transform:rotate(-1deg)}50%{transform:rotate(1deg)}}@keyframes dus-fall{from{transform:translateY(-8vh) rotate(0)}to{transform:translateY(108vh) rotate(360deg)}}@keyframes dus-tick{from{transform:translateX(100vw)}to{transform:translateX(-100%)}}@keyframes dus-fade{to{opacity:0;transform:translateY(-22px) scale(.4)}}@keyframes dus-pop{from{transform:scale(.2);opacity:0}to{transform:scale(1);opacity:1}}`;
   const bg = v => `${P}{background:${v}!important}${P} body{background:transparent!important}`;
 
-  let ctx = null; // { domain, seed } set when effects start
+  let ctx = null; // { domain, seed, cfg } set when effects start
+  // number from effects.yaml "settings", or the default
+  const S = (k, d) => { const v = ctx && ctx.cfg && ctx.cfg.settings && ctx.cfg.settings[k]; return typeof v === "number" && v >= 0 ? v : d; };
   const FX = {
     // ----- backgrounds -----
     "bg-stars":    { cat: "Backgrounds", css: bg("radial-gradient(#5555ff 1px,transparent 1.6px) 0 0/38px 38px,radial-gradient(#ff55aa 1px,transparent 1.6px) 19px 22px/61px 61px,#e6e6ff") },
@@ -75,7 +77,7 @@ td,th{border:1px solid #808080!important}
     "m-hourglass": { cat: "Mouse", css: `${P} body p,${P} body li,${P} body h1,${P} body h2,${P} body h3,${P} body span{cursor:wait!important}` },
     "m-sparkle":   { cat: "Mouse", run() {
       const em = ["✨", "⭐", "💫"]; let last = 0;
-      const f = e => { const n = performance.now(); if (n - last < 45) return; last = n;
+      const f = e => { const n = performance.now(); if (n - last < S("sparkle_gap_ms", 45)) return; last = n;
         const s = mk("span", `left:${e.clientX}px;top:${e.clientY}px;font-size:${10 + Math.random() * 14}px;animation:dus-fade .9s forwards`, em[Math.random() * 3 | 0]);
         setTimeout(() => s.remove(), 950); };
       addEventListener("mousemove", f, { passive: true }); undo(() => removeEventListener("mousemove", f)); } },
@@ -102,13 +104,13 @@ td,th{border:1px solid #808080!important}
     "b-counter":   { cat: "Badges and bars", run() {
       const row = bar("background:#c0c0c0;padding:2px 8px;font:11px Arial,sans-serif;color:#000;display:flex;gap:6px;align-items:center");
       row.append("You are visitor number");
-      String(1000 + ctx.seed % 90000).padStart(6, "0").split("").forEach(d => { const b = document.createElement("span"); b.textContent = d;
+      String(Math.floor(S("counter_min", 1000) + ctx.seed % Math.max(1, S("counter_max", 91000) - S("counter_min", 1000)))).padStart(6, "0").split("").forEach(d => { const b = document.createElement("span"); b.textContent = d;
         b.style.cssText = "background:#000;color:#0f0;font:bold 13px 'Courier New',monospace;padding:1px 4px;border:1px inset #888"; row.append(b); }); } },
     "b-ticker":    { cat: "Badges and bars", run() {
       const row = bar("background:#000080;overflow:hidden;height:20px");
       const t = document.createElement("span");
       t.textContent = `★ Welcome to ${ctx.domain}!!! ★ You are surfing at 56.6 kbps ★ Please sign my guestbook ★ Thanks for stopping by ★`;
-      t.style.cssText = "display:inline-block;white-space:nowrap;color:#ff0;font:bold 12px 'Courier New',monospace;line-height:20px;animation:dus-tick 22s linear infinite"; row.append(t); } },
+      t.style.cssText = "display:inline-block;white-space:nowrap;color:#ff0;font:bold 12px 'Courier New',monospace;line-height:20px;animation:dus-tick " + S("ticker_seconds", 22) + "s linear infinite"; row.append(t); } },
     "b-webring":   { cat: "Badges and bars", run() {
       bar("background:#c0c0c0;padding:2px 8px;font:11px Arial,sans-serif;color:#000;text-align:center").textContent =
         `This page is a proud member of the ${ctx.domain} WebRing   [ << Prev | Random | Next >> ]`; } },
@@ -138,7 +140,7 @@ td,th{border:1px solid #808080!important}
         const ok = document.createElement("button"); ok.textContent = "OK";
         ok.style.cssText = "display:block;margin:12px auto 0;padding:2px 24px;background:#c0c0c0;color:#000;border:2px outset #fff;font:13px Arial,sans-serif;cursor:pointer";
         ok.onclick = () => { d.remove(); try { sessionStorage.setItem("dus-pop", "1"); } catch (e) {} };
-        bd.append(ok); d.append(tb, bd); }, 3500);
+        bd.append(ok); d.append(tb, bd); }, S("popup_delay_seconds", 3.5) * 1000);
       undo(() => clearTimeout(t)); } },
     // ----- tab title -----
     "t-tilde":     { cat: "Tab title", run: () => retitle(t => `~*~ ${t} ~*~`) },
@@ -146,7 +148,7 @@ td,th{border:1px solid #808080!important}
     "t-netscape":  { cat: "Tab title", run: () => retitle(t => `${t} - Best Viewed in Netscape 4`) },
   };
   // how many to pick from each category: [chance it is used, max picks]
-  const RULES = { "Backgrounds": [.85, 1], "Fonts": [.45, 1], "Headings": [.85, 2], "Links and text": [.7, 1], "Mouse": [.75, 2],
+  const DEFAULT_RULES = { "Backgrounds": [.85, 1], "Fonts": [.45, 1], "Headings": [.85, 2], "Links and text": [.7, 1], "Mouse": [.75, 2],
     "Badges and bars": [.85, 2], "Falling stuff": [.35, 1], "Frame and images": [.7, 2], "Popup": [.2, 1], "Tab title": [.5, 1] };
 
   // ---------- helpers ----------
@@ -167,7 +169,7 @@ td,th{border:1px solid #808080!important}
   };
   const rain = set => {
     const box = mk("div", "inset:0;overflow:hidden;z-index:2147483000");
-    for (let i = 0; i < 16; i++) {
+    for (let i = 0; i < S("falling_count", 16); i++) {
       const s = document.createElement("span"); s.textContent = set[i % set.length];
       s.style.cssText = `position:absolute;top:0;left:${Math.random() * 98}%;font-size:${14 + Math.random() * 16}px;opacity:.85;animation:dus-fall ${7 + Math.random() * 9}s linear ${-Math.random() * 14}s infinite`;
       box.append(s);
@@ -185,27 +187,37 @@ td,th{border:1px solid #808080!important}
   };
   const hash = s => [...s].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
   const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
-  const samplePicks = () => {
+  // effects.yaml can switch any effect off and change each category's chance / max picks
+  const isOn = (cfg, id) => !!FX[id] && !(cfg && cfg.effects && cfg.effects[id] === false);
+  const samplePicks = cfg => {
+    const num = (v, d) => (typeof v === "number" && v >= 0 ? v : d);
+    const min = num(cfg && cfg.min_effects, 4), maxE = num(cfg && cfg.max_effects, 99);
     const cats = {};
-    for (const [id, f] of Object.entries(FX)) (cats[f.cat] = cats[f.cat] || []).push(id);
+    for (const [id, f] of Object.entries(FX)) if (isOn(cfg, id)) (cats[f.cat] = cats[f.cat] || []).push(id);
+    let out = [];
     for (let tries = 0; tries < 20; tries++) {
-      const out = [];
-      for (const [c, [p, max]] of Object.entries(RULES)) {
-        if (Math.random() > p) continue;
-        const k = max > 1 && Math.random() < .4 ? 2 : 1;
+      out = [];
+      for (const [c, [p0, max0]] of Object.entries(DEFAULT_RULES)) {
+        const o = cfg && cfg.categories && cfg.categories[c];
+        const p = num(o && o.chance, p0), max = num(o && o.max, max0);
+        if (!cats[c] || !cats[c].length || max < 1 || Math.random() > p) continue;
+        const k = Math.min(max, Math.random() < .4 ? 2 : 1);
         out.push(...shuffle(cats[c].slice()).slice(0, k));
       }
-      if (out.length >= 4) return out;
+      if (out.length > maxE) out = shuffle(out).slice(0, maxE);
+      if (out.length >= min) break;
     }
-    return ["bg-stars", "h-rainbow", "b-stripe", "m-sparkle"];
+    return out;
   };
   const getPicks = async domain => {
-    const mine = samplePicks();
+    let cfg = null;
+    try { cfg = await chrome.runtime.sendMessage({ type: "config" }); } catch (e) {}
+    const mine = samplePicks(cfg);
     try {
       const r = await chrome.runtime.sendMessage({ type: "picks", domain, picks: mine });
-      if (Array.isArray(r) && r.length) return r.filter(id => FX[id]);
+      if (Array.isArray(r) && r.length) return { picks: r.filter(id => isOn(cfg, id)), cfg };
     } catch (e) {}
-    return mine;
+    return { picks: mine, cfg };
   };
 
   // ---------- on / off ----------
@@ -226,9 +238,9 @@ td,th{border:1px solid #808080!important}
     if (active) return;
     active = true;
     const domain = regDomain();
-    const picks = await getPicks(domain);
+    const { picks, cfg } = await getPicks(domain);
     if (!active) return;
-    ctx = { domain, seed: hash(domain) };
+    ctx = { domain, seed: hash(domain), cfg };
     html.classList.add("dus");
     const st = document.createElement("style"); st.id = FX_ID;
     st.textContent = KF + picks.map(id => FX[id].css || "").join("\n");
