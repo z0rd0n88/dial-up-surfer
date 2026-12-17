@@ -1,17 +1,91 @@
 # Dial Up Surfer
 
-A Chrome extension that makes every page look like 1998. Same page, same links, same buttons. Only the styling changes.
+A Chrome extension that makes every website look like it's 1997.
 
-- Grey background, Times New Roman, blue links that turn purple once visited
-- Square 3D buttons, inset text boxes, chunky scrollbars
-- No rounded corners, shadows or gradients
-- Click the toolbar icon to turn it off or on (badge shows "90s" or "off")
+It turns modern pages into grey, serif, blue-link, outset-button 90s pages, then adds a random set of kitschy 90s touches (sparkle trails, "Under Construction" stripes, visitor counters, a Netscape badge, falling pizza) that stays the same for each site while the browser is open. Everything still works: links, forms, buttons and videos behave as normal.
 
-## Install
+## What it does
 
-1. Open `chrome://extensions` and turn on Developer mode.
-2. Click **Load unpacked** and pick this folder.
+**The base look (always on):**
+- Grey `#c0c0c0` background and black text.
+- Times New Roman everywhere (code stays monospace).
+- Classic blue links, purple visited links, red active links.
+- Buttons and dropdowns get the chunky outset 3D border.
+- Text boxes get the sunken inset border.
+- Squared corners, no shadows, no blur, no animations or transitions from the page.
+- Chunky grey scrollbars.
+- Headers, menus and dialogs get a solid grey background so they stay readable.
+- Images, video and canvases are left alone.
+
+**The kitsch (random per site):** each site gets 4 to 7 effects from a pool of 47, in 10 categories. The same site gets the same set until you close the browser. A different site gets a different set.
+
+| Category | Effects |
+|---|---|
+| Backgrounds | stars, checkerboard, diagonal stripes, polka dots, sky gradient, graph paper |
+| Fonts | Comic Sans, typewriter, Papyrus/Impact |
+| Headings | rainbow, wobble, blinking NEW!, blinking cursor, ALL CAPS, centered, wavy underline, construction signs, red drop cap |
+| Links and text | wavy underlines, red-on-yellow hover, blinking bold, hot-pink visited links, highlighter |
+| Mouse | hourglass cursor, sparkle trail, an emoji that chases your cursor, POW! on click |
+| Badges and bars | Under Construction stripe, "Best viewed in Netscape" badge, visitor counter, scrolling marquee, webring footer |
+| Falling stuff | snow, stars, hearts, pizza, confetti |
+| Frame and images | ridged window frame, CRT scanlines, oversaturated images, ridge image borders, tilted images, zebra table rows |
+| Popup | the "you are the 1,000,000th visitor" dialog (closes with X, OK or Esc; never shown on pages with a password field) |
+| Tab title | `~*~ Title ~*~`, star title, "Best Viewed in Netscape 4" |
+
+All decorations are click-through, so they never block a link or button.
+
+## Install (developer mode)
+
+1. Download or clone this repo.
+2. Open `chrome://extensions` and turn on **Developer mode**.
+3. Click **Load unpacked** and pick the repo folder.
+4. Click the toolbar icon to turn the 90s on or off. The badge shows `90s` or `off`.
+
+## Configure it
+
+Everything is controlled by [`effects.yaml`](effects.yaml):
+
+```yaml
+min_effects: 4          # how many effects each site gets (range)
+max_effects: 7
+
+settings:
+  falling_count: 16     # how many things fall at once
+  sparkle_gap_ms: 45    # sparkle density (smaller = more)
+  popup_delay_seconds: 3.5
+  ticker_seconds: 22    # marquee speed (bigger = slower)
+
+categories:
+  Backgrounds: { chance: 0.85, max: 1 }   # chance 0-1, max effects from this category
+  Popup:       { chance: 0.10, max: 1 }   # max: 0 turns the whole category off
+
+effects:
+  bg-stars: on          # turn any single effect on or off
+  p-pizza: off
+```
+
+After editing, save the file and click the reload arrow for Dial Up Surfer on `chrome://extensions`. Reloading also rolls a fresh random set for every site. Numbers are clamped to safe ranges, and a missing or broken config falls back to the built-in defaults.
+
+## How it works
+
+- `manifest.json`: Manifest V3, one permission (`storage`), one content script on all pages.
+- `content.js`: injects the base CSS and the picked effects as constructed stylesheets (effects sit in a CSS `@layer` so they win over page styles), runs the JS effects (sparkles, falling items, bars, popup) as fixed, click-through overlays, and removes everything cleanly when toggled off.
+- `background.js`: the toolbar toggle and badge, a small YAML reader for `effects.yaml`, and the per-site picks, kept in `chrome.storage.session` so a site keeps its look until the browser closes.
+- `effects.yaml`: the settings above.
+
+It only runs on normal HTML pages. PDFs, images and other file types are skipped, and nothing is injected into iframes.
+
+## Privacy
+
+No data is collected, sent or shared. It never reads page text, forms or cookies and makes no network requests. See [PRIVACY.md](PRIVACY.md).
 
 ## Known limits
 
-Icons drawn as CSS background images disappear. Some sites keep low-contrast text.
+- Icons drawn as CSS background images on non-empty elements are removed by the base look.
+- Some sites keep very pale grey text.
+- Framed content (iframes) is left unstyled on purpose, so payment and login frames are untouched.
+- Turn the extension off with the toolbar button on any site that looks broken.
+
+## License
+
+No license has been chosen yet.
