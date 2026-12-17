@@ -7,10 +7,14 @@
   const BASE_CSS = `
 html,body{background:#c0c0c0!important;color:#000!important}
 body *:not(img):not(video):not(canvas):not(svg):not(svg *):not(picture):not(iframe):not(option){
-  background-color:transparent!important;background-image:none!important;color:#000!important;
+  color:#000!important;
   border-radius:0!important;box-shadow:none!important;text-shadow:none!important;
   backdrop-filter:none!important;filter:none!important;transition:none!important}
-body *:not(i):not(code):not(pre):not(kbd):not(samp):not(svg *):not([class*="icon" i]):not([class*="fa-" i]):not([class*="material" i]):not([class*="glyph" i]):not([class*="symbol" i]):not([class*="emoji" i]){
+body *:not(img):not(video):not(canvas):not(svg):not(svg *):not(picture):not(iframe):not(option):not(:empty){
+  background-color:transparent!important;background-image:none!important}
+body :is(header,nav,dialog,[role=dialog],[role=menu],[role=listbox],[aria-modal=true]):not(#_):not(:empty){
+  background-color:#c0c0c0!important}
+body *:not(i):not(code):not(pre):not(kbd):not(samp):not(svg *):not(pre *):not(code *):not(kbd *):not(samp *):not([class*="icon" i]):not([class*="fa-" i]):not([class*="material" i]):not([class*="glyph" i]):not([class*="symbol" i]):not([class*="emoji" i]){
   font-family:"Times New Roman",Times,serif!important}
 body{font-size:16px!important;line-height:1.35!important}
 code,pre,kbd,samp{font-family:"Courier New",monospace!important}
@@ -36,15 +40,17 @@ td,th{border:1px solid #808080!important}
 
   // ---------- kitsch pool ----------
   // P beats the base rules in specificity. All effects only add looks; links, forms and buttons keep working.
-  const P = "html" + ".dus".repeat(8);
-  const NI = ':not(i):not(code):not(pre):not(kbd):not(samp):not(svg *):not([class*="icon" i]):not([class*="fa-" i]):not([class*="material" i]):not([class*="glyph" i]):not([class*="symbol" i]):not([class*="emoji" i])';
-  const H = `${P} body h1,${P} body h2,${P} body h3`;
-  const KF = `@keyframes dus-blink{50%{opacity:0}}@keyframes dus-wob{0%,100%{transform:rotate(-1deg)}50%{transform:rotate(1deg)}}@keyframes dus-fall{from{transform:translateY(-8vh) rotate(0)}to{transform:translateY(108vh) rotate(360deg)}}@keyframes dus-tick{from{transform:translateX(100vw)}to{transform:translateX(-100%)}}@keyframes dus-fade{to{opacity:0;transform:translateY(-22px) scale(.4)}}@keyframes dus-pop{from{transform:scale(.2);opacity:0}to{transform:scale(1);opacity:1}}`;
+  // effects live in an @layer: layered !important beats the page's normal !important, with no class or 8x selector needed
+  const P = "html";
+  const RM = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const NI = ':not(i):not(code):not(pre):not(kbd):not(samp):not(svg *):not(pre *):not(code *):not(kbd *):not(samp *):not([class*="icon" i]):not([class*="fa-" i]):not([class*="material" i]):not([class*="glyph" i]):not([class*="symbol" i]):not([class*="emoji" i])';
+  const H = `${P} body h1,${P} body h2,${P} body h3,${P} body h1 *,${P} body h2 *,${P} body h3 *`;
+  const KF = `@keyframes dus-blink{50%{opacity:0}}@keyframes dus-wob{0%,100%{transform:rotate(-1deg)}50%{transform:rotate(1deg)}}@keyframes dus-fall{from{transform:translateY(-8vh) rotate(0)}to{transform:translateY(108vh) rotate(360deg)}}@keyframes dus-tick{from{transform:translateX(100vw)}to{transform:translateX(-100%)}}@keyframes dus-fade{to{opacity:0;transform:translateY(-22px) scale(.4)}}@keyframes dus-pop{from{transform:scale(.2);opacity:0}to{transform:scale(1);opacity:1}}@media (prefers-reduced-motion:reduce){html *{animation:none!important}}`;
   const bg = v => `${P}{background:${v}!important}${P} body{background:transparent!important}`;
 
   let ctx = null; // { domain, seed, cfg } set when effects start
   // number from effects.yaml "settings", or the default
-  const S = (k, d) => { const v = ctx && ctx.cfg && ctx.cfg.settings && ctx.cfg.settings[k]; return typeof v === "number" && v >= 0 ? v : d; };
+  const S = (k, d, lo = 0, hi = 1e9) => { const v = ctx && ctx.cfg && ctx.cfg.settings && ctx.cfg.settings[k]; return typeof v === "number" && v >= 0 ? Math.min(hi, Math.max(lo, v)) : d; };
   const FX = {
     // ----- backgrounds -----
     "bg-stars":    { cat: "Backgrounds", css: bg("radial-gradient(#5555ff 1px,transparent 1.6px) 0 0/38px 38px,radial-gradient(#ff55aa 1px,transparent 1.6px) 19px 22px/61px 61px,#e6e6ff") },
@@ -74,15 +80,16 @@ td,th{border:1px solid #808080!important}
     "l-pink":      { cat: "Links and text", css: `${P} body a:visited,${P} body a:visited *{color:#ff00cc!important}` },
     "l-highlight": { cat: "Links and text", css: `${P} body mark,${P} body strong{background-color:#ffff66!important}` },
     // ----- mouse -----
-    "m-hourglass": { cat: "Mouse", css: `${P} body p,${P} body li,${P} body h1,${P} body h2,${P} body h3,${P} body span{cursor:wait!important}` },
+    "m-hourglass": { cat: "Mouse", css: `${P} body p,${P} body li,${P} body h1,${P} body h2,${P} body h3,${P} body span:not(a *):not(button *):not([role=button] *){cursor:wait!important}` },
     "m-sparkle":   { cat: "Mouse", run() {
       const em = ["✨", "⭐", "💫"]; let last = 0;
-      const f = e => { const n = performance.now(); if (n - last < S("sparkle_gap_ms", 45)) return; last = n;
+      const f = e => { const n = performance.now(); if (n - last < S("sparkle_gap_ms", 45, 16, 2000)) return; last = n;
         const s = mk("span", `left:${e.clientX}px;top:${e.clientY}px;font-size:${10 + Math.random() * 14}px;animation:dus-fade .9s forwards`, em[Math.random() * 3 | 0]);
         setTimeout(() => s.remove(), 950); };
       addEventListener("mousemove", f, { passive: true }); undo(() => removeEventListener("mousemove", f)); } },
     "m-follower":  { cat: "Mouse", run() {
       const set = ["🕷️", "👾", "🦄", "🐌", "👻", "🛸"];
+      if (RM) return;
       const el = mk("div", "left:0;top:0;font-size:26px", set[ctx.seed % set.length]);
       let x = 0, y = 0, tx = 0, ty = 0, raf = 0;
       const mv = e => { tx = e.clientX + 14; ty = e.clientY + 14; };
@@ -110,7 +117,7 @@ td,th{border:1px solid #808080!important}
       const row = bar("background:#000080;overflow:hidden;height:20px");
       const t = document.createElement("span");
       t.textContent = `★ Welcome to ${ctx.domain}!!! ★ You are surfing at 56.6 kbps ★ Please sign my guestbook ★ Thanks for stopping by ★`;
-      t.style.cssText = "display:inline-block;white-space:nowrap;color:#ff0;font:bold 12px 'Courier New',monospace;line-height:20px;animation:dus-tick " + S("ticker_seconds", 22) + "s linear infinite"; row.append(t); } },
+      t.style.cssText = "display:inline-block;white-space:nowrap;color:#ff0;font:bold 12px 'Courier New',monospace;line-height:20px;animation:dus-tick " + S("ticker_seconds", 22, 5, 300) + "s linear infinite"; row.append(t); } },
     "b-webring":   { cat: "Badges and bars", run() {
       bar("background:#c0c0c0;padding:2px 8px;font:11px Arial,sans-serif;color:#000;text-align:center").textContent =
         `This page is a proud member of the ${ctx.domain} WebRing   [ << Prev | Random | Next >> ]`; } },
@@ -132,15 +139,23 @@ td,th{border:1px solid #808080!important}
       let seen = false; try { seen = sessionStorage.getItem("dus-pop"); } catch (e) {}
       if (seen) return;
       const t = setTimeout(() => {
+        if (document.querySelector("input[type=password]")) return; // never on login pages
         const d = mk("div", "left:50%;top:30%;margin-left:-160px;width:320px;background:#c0c0c0;border:2px outset #fff;font:13px Arial,sans-serif;color:#000;pointer-events:auto;animation:dus-pop .25s", "");
-        const tb = document.createElement("div"); tb.textContent = "Congratulations!";
-        tb.style.cssText = "background:#000080;color:#fff;font-weight:bold;padding:3px 6px";
+        const close = () => { d.remove(); removeEventListener("keydown", esc, true); try { sessionStorage.setItem("dus-pop", "1"); } catch (e) {} };
+        const esc = e => { if (e.key === "Escape") close(); };
+        addEventListener("keydown", esc, true); undo(() => removeEventListener("keydown", esc, true));
+        const tb = document.createElement("div");
+        tb.style.cssText = "background:#000080;color:#fff;font-weight:bold;padding:3px 6px;display:flex;justify-content:space-between";
+        const ttl = document.createElement("span"); ttl.textContent = "Dial Up Surfer says:";
+        const x = document.createElement("button"); x.textContent = "\u00d7"; x.setAttribute("aria-label", "Close");
+        x.style.cssText = "background:#c0c0c0;color:#000;border:2px outset #fff;font:bold 12px Arial,sans-serif;line-height:10px;padding:0 5px;cursor:pointer"; x.onclick = close;
+        tb.append(ttl, x);
         const bd = document.createElement("div"); bd.style.cssText = "padding:14px;text-align:center";
-        bd.textContent = `You are the 1,000,000th visitor to ${ctx.domain}! Click OK to claim your prize. (There is no prize.)`;
+        bd.textContent = `You are the 1,000,000th visitor to ${ctx.domain}! Click OK to claim your prize. (This is a joke from the Dial Up Surfer extension. There is no prize.)`;
         const ok = document.createElement("button"); ok.textContent = "OK";
         ok.style.cssText = "display:block;margin:12px auto 0;padding:2px 24px;background:#c0c0c0;color:#000;border:2px outset #fff;font:13px Arial,sans-serif;cursor:pointer";
-        ok.onclick = () => { d.remove(); try { sessionStorage.setItem("dus-pop", "1"); } catch (e) {} };
-        bd.append(ok); d.append(tb, bd); }, S("popup_delay_seconds", 3.5) * 1000);
+        ok.onclick = close;
+        bd.append(ok); d.append(tb, bd); }, S("popup_delay_seconds", 3.5, 0, 120) * 1000);
       undo(() => clearTimeout(t)); } },
     // ----- tab title -----
     "t-tilde":     { cat: "Tab title", run: () => retitle(t => `~*~ ${t} ~*~`) },
@@ -149,7 +164,7 @@ td,th{border:1px solid #808080!important}
   };
   // how many to pick from each category: [chance it is used, max picks]
   const DEFAULT_RULES = { "Backgrounds": [.85, 1], "Fonts": [.45, 1], "Headings": [.85, 2], "Links and text": [.7, 1], "Mouse": [.75, 2],
-    "Badges and bars": [.85, 2], "Falling stuff": [.35, 1], "Frame and images": [.7, 2], "Popup": [.2, 1], "Tab title": [.5, 1] };
+    "Badges and bars": [.85, 2], "Falling stuff": [.35, 1], "Frame and images": [.7, 1], "Popup": [.1, 1], "Tab title": [.5, 1] };
 
   // ---------- helpers ----------
   const cleanups = [];
@@ -168,8 +183,9 @@ td,th{border:1px solid #808080!important}
     const row = document.createElement("div"); row.style.cssText = style; barEl.append(row); return row;
   };
   const rain = set => {
+    if (RM) return;
     const box = mk("div", "inset:0;overflow:hidden;z-index:2147483000");
-    for (let i = 0; i < S("falling_count", 16); i++) {
+    for (let i = 0; i < S("falling_count", 16, 0, 60); i++) {
       const s = document.createElement("span"); s.textContent = set[i % set.length];
       s.style.cssText = `position:absolute;top:0;left:${Math.random() * 98}%;font-size:${14 + Math.random() * 16}px;opacity:.85;animation:dus-fall ${7 + Math.random() * 9}s linear ${-Math.random() * 14}s infinite`;
       box.append(s);
@@ -221,34 +237,44 @@ td,th{border:1px solid #808080!important}
   };
 
   // ---------- on / off ----------
+  // Styles go in adoptedStyleSheets: immune to head swaps, page CSP and a missing <head>. Falls back to a <style> tag.
+  const sheets = {};
+  const addCss = (id, css) => {
+    removeCss(id);
+    try {
+      const sh = new CSSStyleSheet(); sh.replaceSync(css);
+      document.adoptedStyleSheets = [...document.adoptedStyleSheets, sh]; sheets[id] = sh;
+    } catch (e) {
+      const s = document.createElement("style"); s.id = id; s.textContent = css; (document.head || html).appendChild(s);
+    }
+  };
+  const removeCss = id => {
+    if (sheets[id]) { try { document.adoptedStyleSheets = document.adoptedStyleSheets.filter(x => x !== sheets[id]); } catch (e) {} delete sheets[id]; }
+    document.getElementById(id)?.remove();
+  };
+  let gen = 0; // bumps on every on/off so a slow on() can tell it was cancelled
   const teardown = () => {
-    active = false;
+    gen++; active = false;
     cleanups.splice(0).forEach(f => { try { f(); } catch (e) {} });
     document.querySelectorAll("[data-dus]").forEach(n => n.remove());
-    document.getElementById(FX_ID)?.remove();
-    html.classList.remove("dus");
+    removeCss(FX_ID);
     if (origTitle !== null) { document.title = origTitle; origTitle = null; }
     barEl = null;
   };
   const on = async () => {
-    if (!document.getElementById(BASE_ID)) {
-      const s = document.createElement("style"); s.id = BASE_ID; s.textContent = BASE_CSS;
-      (document.head || html).appendChild(s);
-    }
     if (active) return;
     active = true;
+    const my = ++gen;
+    addCss(BASE_ID, BASE_CSS);
     const domain = regDomain();
     const { picks, cfg } = await getPicks(domain);
-    if (!active) return;
+    if (my !== gen) return;
     ctx = { domain, seed: hash(domain), cfg };
-    html.classList.add("dus");
-    const st = document.createElement("style"); st.id = FX_ID;
-    st.textContent = KF + picks.map(id => FX[id].css || "").join("\n");
-    (document.head || html).appendChild(st);
+    addCss(FX_ID, "@layer dus{" + KF + picks.map(id => FX[id].css || "").join("\n") + "}");
     for (const id of picks) { try { FX[id].run && FX[id].run(); } catch (e) {} }
   };
-  const off = () => { teardown(); document.getElementById(BASE_ID)?.remove(); };
+  const off = () => { teardown(); removeCss(BASE_ID); };
 
-  chrome.storage.local.get("off").then(r => (r.off ? off() : on()));
+  chrome.storage.local.get("off").then(r => (r.off ? off() : on())).catch(() => {});
   chrome.storage.onChanged.addListener(c => { if (c.off) (c.off.newValue ? off() : on()); });
 })();
